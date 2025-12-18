@@ -10,8 +10,12 @@
     "build:docs": "pnpm run -F docs build",
     "test": "pnpm run -F @antd-pro-vue3/form test",
     "test:watch": "pnpm run -F @antd-pro-vue3/form test:watch",
+    "test:coverage": "pnpm run -F @antd-pro-vue3/form test:coverage",
     "lint": "eslint . --ext .vue,.js,.ts,.jsx,.tsx",
-    "format": "prettier --write ."
+    "lint:fix": "eslint . --ext .vue,.js,.ts,.jsx,.tsx --fix",
+    "format": "prettier --write .",
+    "typecheck": "pnpm run -F @antd-pro-vue3/form typecheck",
+    "preview": "pnpm run -F @antd-pro-vue3/form preview"
   },
   "keywords": [
     "vue3",
@@ -34,6 +38,7 @@
     "eslint-plugin-prettier": "^5.5.4",
     "eslint-plugin-vue": "^10.6.2",
     "prettier": "^3.7.4",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "vue-eslint-parser": "^10.2.0"
   }
 }

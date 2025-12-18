@@ -1,122 +1,95 @@
-import { h, createVNode } from 'vue';
-import type { SchemaItem } from '../../shared/schema';
-import { ElFormItem, ElInput, ElSelect, ElOption, ElRadioGroup, ElRadio, ElCheckbox, ElCheckboxGroup, ElDatePicker, ElTimePicker, ElInputNumber, ElSwitch } from 'element-plus';
+/*
+ * @Author: bobo 18077592212@163.com
+ * @Date: 2025-12-18 14:25:22
+ * @LastEditors: bobo 18077592212@163.com
+ * @LastEditTime: 2025-12-18 19:06:58
+ * @FilePath: /antd-pro-vue3/packages/form/src/core/Transformer/schemaItemToNode.ts
+ * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
+ */
+import { createVNode } from 'vue';
+import { ElFormItem } from 'element-plus';
+import InnerComponents from '../../components/InnerComponents';
 
-interface RenderContext {
-  onUpdate: (key: string, value: any) => void;
-}
+export function schemaItemToNode(
+  schemaDict: any,
+  fieldName: string,
+  components: any = {},
+  _globalState: any = {},
+  configContext: any = {},
+) {
+  const schemaItem = schemaDict[fieldName];
+  if (!schemaItem) return null;
 
-export function schemaItemToNode(item: SchemaItem, formModel: Record<string, any>, context: RenderContext) {
-  // 如果有自定义render函数，使用它
-  if (item.render) {
-    return item.render(item, formModel);
-  }
+  // 获取组件 - 优先使用传入的 components，然后是 InnerComponents，最后使用默认的 input 组件
+  const componentType = schemaItem.type as keyof typeof InnerComponents;
+  const Component = components[schemaItem.type] || InnerComponents[componentType] || InnerComponents.input;
+  if (!Component) return null;
 
   // 渲染表单控件
   const renderControl = () => {
     const commonProps = {
-      modelValue: formModel[item.key] || item.defaultValue,
-      'onUpdate:modelValue': (value: any) => {
-        context.onUpdate(item.key, value);
+      value: schemaDict[fieldName].value || schemaDict[fieldName].defaultValue,
+      onChange: (value: any) => {
+        schemaDict[fieldName].value = value;
+        // 触发字段变化事件
+        configContext.event?.emit('fieldChange', fieldName);
       },
-      ...item.props
+      data: schemaItem.options || schemaItem.data,
+      ...schemaItem.props
     };
 
-    switch (item.type) {
-      case 'input':
-        return createVNode(ElInput, {
-          ...commonProps,
-          placeholder: item.placeholder
-        });
-
-      case 'textarea':
-        return createVNode(ElInput, {
-          ...commonProps,
-          type: 'textarea',
-          placeholder: item.placeholder
-        });
-
+    // 根据组件类型处理特殊属性
+    switch (schemaItem.type) {
       case 'select':
-        return createVNode(ElSelect, {
+      case 'multipleSelect':
+        return createVNode(Component, {
           ...commonProps,
-          placeholder: item.placeholder
-        }, {
-          default: () => item.options?.map(option =>
-            createVNode(ElOption, {
-              label: option.label,
-              value: option.value,
-              disabled: option.disabled
-            })
-          ) || []
+          placeholder: schemaItem.placeholder
         });
 
       case 'radio':
-        return createVNode(ElRadioGroup, commonProps, {
-          default: () => item.options?.map(option =>
-            createVNode(ElRadio, {
-              label: option.value,
-              disabled: option.disabled
-            }, { default: () => option.label })
-          ) || []
+      case 'radioButton':
+        return createVNode(Component, {
+          ...commonProps
         });
 
       case 'checkbox':
-        return createVNode(ElCheckbox, {
-          ...commonProps,
-          label: item.label
-        });
-
-      case 'checkbox-group':
-        return createVNode(ElCheckboxGroup, commonProps, {
-          default: () => item.options?.map(option =>
-            createVNode(ElCheckbox, {
-              label: option.value,
-              disabled: option.disabled
-            }, { default: () => option.label })
-          ) || []
+        return createVNode(Component, {
+          ...commonProps
         });
 
       case 'date':
-        return createVNode(ElDatePicker, {
-          ...commonProps,
-          type: 'date',
-          placeholder: item.placeholder
-        });
-
-      case 'time':
-        return createVNode(ElTimePicker, {
-          ...commonProps,
-          placeholder: item.placeholder
-        });
-
       case 'datetime':
-        return createVNode(ElDatePicker, {
+      case 'datePicker':
+        return createVNode(Component, {
           ...commonProps,
-          type: 'datetime',
-          placeholder: item.placeholder
+          type: schemaItem.type === 'date' ? 'date' : 'datetime',
+          placeholder: schemaItem.placeholder
         });
 
-      case 'number':
-        return createVNode(ElInputNumber, commonProps);
-
-      case 'switch':
-        return createVNode(ElSwitch, commonProps);
+      case 'textarea':
+        return createVNode(Component, {
+          ...commonProps,
+          type: 'textarea',
+          placeholder: schemaItem.placeholder
+        });
 
       default:
-        return createVNode(ElInput, {
+        return createVNode(Component, {
           ...commonProps,
-          placeholder: item.placeholder
+          placeholder: schemaItem.placeholder
         });
     }
   };
 
   // 渲染表单项
   return createVNode(ElFormItem, {
-    label: item.label,
-    prop: item.key,
-    class: item.className,
-    labelClass: item.labelClassName,
-    wrapperClass: item.wrapperClassName
+    label: schemaItem.label,
+    prop: fieldName,
+    rules: schemaItem.rules,
+    class: schemaItem.className,
+    labelClass: schemaItem.labelClassName,
+    wrapperClass: schemaItem.wrapperClassName
   }, {
     default: renderControl
   });

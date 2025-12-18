@@ -3,177 +3,245 @@
     v-if="!hybrid"
     ref="elFormRef"
     :model="formModel"
-    :rules="formRules"
+    :rules="computedRules"
+    :initial-values="computedInitialValues"
     @submit.prevent="handleSubmit"
     v-bind="restFormProps"
   >
     <slot></slot>
-    <template v-for="group in schemaGroups" :key="group.key || group.list">
+    <template v-for="group in computedSchemaGroups" :key="group.key || group.list">
       <component :is="renderGroup(group)"></component>
     </template>
   </el-form>
   <div v-else>
     <slot></slot>
-    <template v-for="group in schemaGroups" :key="group.key || group.list">
+    <template v-for="group in computedSchemaGroups" :key="group.key || group.list">
       <component :is="renderGroup(group)"></component>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, defineExpose, onMounted, ref, watch, toRefs, reactive } from 'vue';
-import { ElForm } from 'element-plus';
-import { fissionValue, fusionValue } from './valueAtomize';
-import type { Schema, SchemaItem, SchemaGroup } from '../../shared/schema';
+import { computed, defineExpose, onMounted, onUnmounted, ref, watch } from 'vue';
+import { ElForm, FormInstance as ElFormInstance } from 'element-plus';
 import { schemaItemToNode } from './schemaItemToNode';
+import { fissionValue, fusionValue } from './valueAtomize';
+import type { Schema, SchemaGroup } from '../../shared/schema';
+import EventEmitter from '../Watcher/EventEmitter';
 
+// Props 定义
 interface Props {
-  schema: Schema;
   hybrid?: boolean;
-  formProps?: Record<string, any>;
-  value?: Record<string, any>;
+  initialValues?: any;
+  enableValueAtomize?: boolean;
+  form?: ElFormInstance;
+  components?: any;
+  schema: Schema;
+  schemaGroups?: SchemaGroup[];
+  groupRender?: (items: any[], group: SchemaGroup, globalState: any) => any;
+  groupsRender?: (child: any) => any;
+  globalState?: any;
+  onFinish?: (values: any) => void;
+  onValuesChange?: (changedValues: any, allValues: any) => void;
+  [key: string]: any;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   hybrid: false,
-  formProps: () => ({}),
-  value: () => ({})
+  initialValues: () => ({}),
+  enableValueAtomize: false,
+  form: undefined,
+  components: () => ({}),
+  schemaGroups: undefined,
+  groupRender: undefined,
+  groupsRender: undefined,
+  globalState: undefined,
+  onFinish: undefined,
+  onValuesChange: undefined
 });
 
+// Emits 定义
 const emit = defineEmits<{
-  (e: 'update:value', value: Record<string, any>): void;
-  (e: 'submit', value: Record<string, any>): void;
-  (e: 'validate', result: boolean, values: Record<string, any>): void;
+  (e: 'finish', values: any): void;
+  (e: 'valuesChange', changedValues: any, allValues: any): void;
 }>();
 
-const elFormRef = ref<InstanceType<typeof ElForm> | null>(null);
-const formModel = ref<Record<string, any>>(props.value);
+// Ref 定义
+const elFormRef = ref<ElFormInstance | null>(null);
+const forceRenderKey = ref(0);
+const formModel = ref<any>({});
+const configContextValue = ref({ event: new EventEmitter() });
 
-// 处理剩余的formProps
-const restFormProps = computed(() => {
-  const { schema, hybrid, value, ...rest } = props.formProps;
-  return rest;
-});
+// Props 解构
+const {
+  hybrid,
+  initialValues: parentInitialValues,
+  enableValueAtomize,
+  form: outerFormInstance,
+  components,
+  schema,
+  schemaGroups: defineSchemaGroups,
+  groupRender,
+  groupsRender,
+  globalState,
+  onFinish,
+  onValuesChange,
+  ...restFormProps
+} = props;
 
-// 将schema转换为groups
-const schemaGroups = computed(() => {
-  if (!Array.isArray(props.schema)) {
-    return [];
+// 计算属性：Schema 字典
+const schemaDict = computed(() => {
+  if (Array.isArray(schema)) {
+    return schema.reduce((dict: any, item: any) => {
+      dict[item.key] = item;
+      return dict;
+    }, {});
+  } else {
+    return schema;
   }
-
-  return props.schema.map((item) => {
-    if ('list' in item) {
-      return item as SchemaGroup;
-    }
-    return {
-      list: [item as SchemaItem]
-    };
-  });
 });
 
-// 生成表单规则
-const formRules = computed(() => {
-  const rules: Record<string, any[]> = {};
+// 计算属性：Schema 分组
+const computedSchemaGroups = computed(() => {
+  if (defineSchemaGroups) {
+    return defineSchemaGroups;
+  } else {
+    return [{
+      list: Array.isArray(schema)
+        ? schema.map((item: any) => item.key)
+        : Object.keys(schema),
+    }];
+  }
+});
 
-  schemaGroups.value.forEach((group) => {
-    group.list.forEach((item) => {
-      if (item.required || item.rules) {
-        rules[item.key] = [];
+// 计算属性：初始值
+const computedInitialValues = computed(() => {
+  if (!enableValueAtomize) return parentInitialValues;
+  return fusionValue(schema as Schema, parentInitialValues || {});
+});
 
-        if (item.required) {
-          rules[item.key].push({
-            required: true,
-            message: `${item.label || item.key} is required`,
-            trigger: ['blur', 'change']
-          });
-        }
-
-        if (item.rules && Array.isArray(item.rules)) {
-          rules[item.key] = [...rules[item.key], ...item.rules];
-        }
-      }
-    });
+// 计算属性：表单规则
+const computedRules = computed(() => {
+  const rules: any = {};
+  Object.values(schemaDict.value).forEach((item: any) => {
+    if (item.rules) {
+      rules[item.key] = item.rules;
+    }
   });
-
   return rules;
 });
 
-// 渲染group
+// 方法：获取表单实例
+const getFormInstance = () => {
+  return elFormRef.value || outerFormInstance;
+};
+
+// 方法：渲染表单项
+const renderFormItem = (pickName: string) => {
+  if (
+    enableValueAtomize &&
+    typeof schemaDict.value[pickName].fusion === 'function' &&
+    schemaDict.value[pickName].initialValue !== undefined
+  ) {
+    // 装饰 initialValue
+    schemaDict.value[pickName].initialValue = schemaDict.value[pickName].fusion(
+      schemaDict.value[pickName].initialValue,
+    );
+  }
+  return schemaItemToNode(
+    schemaDict.value,
+    pickName,
+    components,
+    globalState,
+    configContextValue.value,
+  );
+};
+
+// 方法：渲染表单项列表
+const renderFormItemList = (group: SchemaGroup) => {
+  return Object.values(group.list).map(renderFormItem);
+};
+
+// 方法：默认分组渲染
+const defaultGroupRender = (formItemList: any[]) => {
+  return formItemList;
+};
+
+// 方法：渲染分组
 const renderGroup = (group: SchemaGroup) => {
-  return () => {
-    return group.list.map((item) => {
-      if (!item.visible && item.hidden) {
-        return null;
-      }
+  const render = group.render || groupRender || defaultGroupRender;
+  return render(
+    renderFormItemList(group),
+    group,
+    globalState,
+  );
+};
 
-      return schemaItemToNode(item, formModel.value, {
-        onUpdate: (key: string, value: any) => {
-          formModel.value[key] = value;
-          emit('update:value', formModel.value);
+// 方法：提交处理
+const handleSubmit = (values?: any) => {
+  const formInstance = getFormInstance();
+  if (formInstance) {
+    formInstance.validate((valid, fields) => {
+      if (valid) {
+        if (enableValueAtomize) {
+          onFinish?.(fissionValue(schema as Schema, fields));
+        } else {
+          onFinish?.(fields);
         }
-      });
+      }
     });
-  };
-};
-
-// 处理提交
-const handleSubmit = () => {
-  if (!elFormRef.value) {
-    emit('submit', formModel.value);
-    return;
   }
-
-  elFormRef.value.validate((valid, fields) => {
-    if (valid) {
-      emit('submit', formModel.value);
-    }
-    emit('validate', valid, formModel.value);
-  });
 };
 
-// 暴露方法
+// 方法：强制刷新
 const forceRefresh = () => {
-  formModel.value = { ...formModel.value };
+  forceRenderKey.value++;
 };
 
-const validate = async () => {
-  if (!elFormRef.value) {
-    return true;
+// 方法：值融合
+const fusion = (values: any) => {
+  return fusionValue(schema as Schema, values);
+};
+
+// 方法：值拆分
+const fission = (values: any) => {
+  return fissionValue(schema as Schema, values);
+};
+
+// 生命周期：挂载
+onMounted(() => {
+  // 初始化表单模型
+  if (parentInitialValues) {
+    formModel.value = { ...parentInitialValues };
   }
 
-  try {
-    await elFormRef.value.validate();
-    return true;
-  } catch (error) {
-    return false;
+  // 监听字段变化事件
+  if (hybrid && onValuesChange) {
+    const unListen = configContextValue.value.event.on('fieldChange', (fieldName: string) => {
+      if (outerFormInstance && outerFormInstance.model) {
+        const allValues = outerFormInstance.model;
+        onValuesChange({ [fieldName]: allValues[fieldName] }, allValues);
+      }
+    });
+
+    onUnmounted(() => {
+      unListen();
+    });
   }
-};
+});
 
-const resetFields = () => {
-  elFormRef.value?.resetFields();
-  formModel.value = props.value;
-};
-
-const fission = (value: Record<string, any>) => {
-  return fissionValue(value);
-};
-
-const fusion = (values: Record<string, any>) => {
-  return fusionValue(values);
-};
-
-// 监听value变化
-watch(() => props.value, (newValue) => {
-  formModel.value = newValue;
+// 监听 globalState 变化
+watch(() => globalState, (newState, oldState) => {
+  if (newState !== oldState) {
+    forceRefresh();
+  }
 }, { deep: true });
 
 // 暴露组件方法
 defineExpose({
   forceRefresh,
-  validate,
-  resetFields,
-  fission,
   fusion,
-  formModel
+  fission,
+  ...(elFormRef.value || {}),
 });
 </script>
