@@ -1,81 +1,46 @@
 /**
  * 将复杂对象拆分为原子值
- * @param value 要拆分的对象
+ * @param schema 表单Schema定义
+ * @param values 要拆分的对象
  * @returns 拆分后的原子值对象
  */
-export function fissionValue(value: Record<string, any>): Record<string, any> {
-  const result: Record<string, any> = {};
+export function fissionValue(schema: any, values: any): any {
+  if (!values) return {};
 
-  const traverse = (obj: any, prefix: string = '') => {
-    if (obj === null || obj === undefined) {
-      return;
-    }
+  const result: any = {};
 
-    if (typeof obj !== 'object') {
-      result[prefix] = obj;
-      return;
-    }
-
-    if (Array.isArray(obj)) {
-      obj.forEach((item, index) => {
-        traverse(item, `${prefix}[${index}]`);
-      });
+  // 遍历 Schema，处理每个字段的值拆分
+  Object.keys(schema).forEach((fieldName) => {
+    const field = schema[fieldName];
+    if (field.fission && values[fieldName] !== undefined) {
+      result[fieldName] = field.fission(values[fieldName]);
     } else {
-      Object.keys(obj).forEach(key => {
-        const newKey = prefix ? `${prefix}.${key}` : key;
-        traverse(obj[key], newKey);
-      });
+      result[fieldName] = values[fieldName];
     }
-  };
+  });
 
-  traverse(value);
   return result;
 }
 
 /**
  * 将原子值合并为复杂对象
+ * @param schema 表单Schema定义
  * @param values 原子值对象
  * @returns 合并后的复杂对象
  */
-export function fusionValue(values: Record<string, any>): Record<string, any> {
-  const result: Record<string, any> = {};
+export function fusionValue(schema: any, values: any): any {
+  if (!values) return {};
 
-  Object.keys(values).forEach(key => {
-    const value = values[key];
-    const keys = key.split('.');
-    let current = result;
+  const result: any = {};
 
-    keys.forEach((k, index) => {
-      // 处理数组情况，如 key[0]
-      const arrayMatch = k.match(/^(\w+)\[(\d+)\]$/);
-      if (arrayMatch) {
-        const arrayKey = arrayMatch[1];
-        const arrayIndex = parseInt(arrayMatch[2], 10);
-
-        if (!current[arrayKey]) {
-          current[arrayKey] = [];
-        }
-
-        if (index === keys.length - 1) {
-          current[arrayKey][arrayIndex] = value;
-        } else {
-          if (!current[arrayKey][arrayIndex]) {
-            current[arrayKey][arrayIndex] = {};
-          }
-          current = current[arrayKey][arrayIndex];
-        }
-      } else {
-        // 处理普通对象情况
-        if (index === keys.length - 1) {
-          current[k] = value;
-        } else {
-          if (!current[k]) {
-            current[k] = {};
-          }
-          current = current[k];
-        }
-      }
-    });
+  // 遍历 Schema，处理每个字段的值融合
+  Object.keys(schema).forEach((fieldName) => {
+    const field = schema[fieldName];
+    if (field.fusion && values[fieldName] !== undefined) {
+      result[fieldName] = field.fusion(values[fieldName]);
+    } else {
+      result[fieldName] = values[fieldName];
+    }
   });
 
   return result;
