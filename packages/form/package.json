@@ -1,0 +1,42 @@
+{
+  "name": "@antd-pro-vue3/form",
+  "version": "1.0.0",
+  "description": "Vue3 Schema Form component based on antd-pro design",
+  "type": "module",
+  "main": "dist/antd-pro-schema-form.es.js",
+  "module": "dist/antd-pro-schema-form.es.js",
+  "types": "dist/types/index.d.ts",
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "vite build && tsc -b",
+    "dev": "vite",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint . --ext .vue,.js,.ts,.jsx,.tsx"
+  },
+  "peerDependencies": {
+    "vue": "^3.3.0",
+    "element-plus": "^2.3.0"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "@vue/test-utils": "^2.3.0",
+    "element-plus": "^2.3.0",
+    "happy-dom": "^12.0.0",
+    "typescript": "^5.0.0",
+    "vite": "^5.0.0",
+    "vite-plugin-dts": "^3.0.0",
+    "vitest": "^1.0.0",
+    "vue": "^3.3.0"
+  },
+  "keywords": ["vue3", "schema-form", "form", "element-plus", "antd-pro"],
+  "author": "",
+  "license": "MIT"
+}

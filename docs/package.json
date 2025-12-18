@@ -1,0 +1,15 @@
+{
+  "name": "docs",
+  "version": "1.0.0",
+  "description": "Documentation for antd-pro-vue3",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev vitepress",
+    "build": "vitepress build vitepress",
+    "preview": "vitepress preview vitepress"
+  },
+  "devDependencies": {
+    "vitepress": "^1.0.0",
+    "vue": "^3.3.0"
+  }
+}

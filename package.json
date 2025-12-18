@@ -1,0 +1,39 @@
+{
+  "name": "antd-pro-vue3",
+  "version": "1.0.0",
+  "description": "Vue3 component library based on antd-pro design",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm run -F docs dev",
+    "build": "pnpm run -F @antd-pro-vue3/form build",
+    "build:docs": "pnpm run -F docs build",
+    "test": "pnpm run -F @antd-pro-vue3/form test",
+    "test:watch": "pnpm run -F @antd-pro-vue3/form test:watch",
+    "lint": "eslint . --ext .vue,.js,.ts,.jsx,.tsx",
+    "format": "prettier --write ."
+  },
+  "keywords": [
+    "vue3",
+    "antd-pro",
+    "component-library",
+    "form",
+    "schema-form"
+  ],
+  "author": "",
+  "license": "MIT",
+  "packageManager": "pnpm@10.26.0",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.50.0",
+    "@typescript-eslint/parser": "^8.50.0",
+    "@vue/eslint-config-prettier": "^10.2.0",
+    "@vue/eslint-config-typescript": "^14.6.0",
+    "eslint": "^9.39.2",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.4",
+    "eslint-plugin-vue": "^10.6.2",
+    "prettier": "^3.7.4",
+    "typescript": "^5.0.0"
+  }
+}
